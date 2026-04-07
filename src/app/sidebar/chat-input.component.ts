@@ -1,11 +1,9 @@
-import { Component, output, signal, inject, ElementRef, viewChild } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, output, inject, ElementRef, viewChild } from '@angular/core';
 import { SidebarChatService } from '../core/services/sidebar-chat.service';
 
 @Component({
   selector: 'app-chat-input',
   standalone: true,
-  imports: [FormsModule],
   template: `
     <div class="chat-input">
       @if (chatService.isStreaming()) {
@@ -24,9 +22,9 @@ import { SidebarChatService } from '../core/services/sidebar-chat.service';
         <textarea
           class="chat-input__textarea"
           #textareaRef
-          [(ngModel)]="inputText"
+          [value]="inputText()"
+          (input)="onInputChange(textareaRef.value); autoResize()"
           (keydown.enter)="onEnter($event)"
-          (input)="autoResize()"
           placeholder="Ask about this page..."
           rows="1"
           [disabled]="chatService.isStreaming()"
@@ -147,10 +145,14 @@ import { SidebarChatService } from '../core/services/sidebar-chat.service';
 })
 export class ChatInputComponent {
   readonly chatService = inject(SidebarChatService);
-  readonly inputText = signal('');
+  readonly inputText = this.chatService.draftText;
   readonly messageSent = output<string>();
 
   private readonly textareaRef = viewChild<ElementRef>('textareaRef');
+
+  onInputChange(value: string): void {
+    this.chatService.saveDraft(value);
+  }
 
   onEnter(event: Event): void {
     const keyEvent = event as KeyboardEvent;
@@ -164,7 +166,7 @@ export class ChatInputComponent {
     const text = this.inputText().trim();
     if (text && !this.chatService.isStreaming()) {
       this.messageSent.emit(text);
-      this.inputText.set('');
+      this.chatService.saveDraft('');
       this.resetTextareaHeight();
     }
   }

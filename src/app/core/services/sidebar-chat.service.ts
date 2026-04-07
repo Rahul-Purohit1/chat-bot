@@ -26,6 +26,7 @@ export class SidebarChatService {
   private readonly _activeAgent = signal<string | null>(null);
   private readonly _error = signal<ChatError | null>(null);
   private readonly _streamingContent = signal<string>('');
+  private readonly _draftText = signal<string>('');
 
   private abortController: AbortController | null = null;
   private sessionId: string = crypto.randomUUID();
@@ -35,6 +36,11 @@ export class SidebarChatService {
   readonly activeAgent = this._activeAgent.asReadonly();
   readonly error = this._error.asReadonly();
   readonly streamingContent = this._streamingContent.asReadonly();
+  readonly draftText = this._draftText.asReadonly();
+
+  saveDraft(text: string): void {
+    this._draftText.set(text);
+  }
 
   get currentSessionId(): string {
     return this.sessionId;
@@ -121,6 +127,7 @@ export class SidebarChatService {
     this._error.set(null);
     this._activeAgent.set(null);
     this._streamingContent.set('');
+    this._draftText.set('');
     this.sessionId = crypto.randomUUID();
   }
 

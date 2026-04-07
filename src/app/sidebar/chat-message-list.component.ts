@@ -68,14 +68,20 @@ import { messageSlide } from './sidebar.animations';
     </div>
   `,
   styles: [`
+    :host {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
     .message-list {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
       padding: 16px;
       display: flex;
       flex-direction: column;
       gap: 12px;
-      scroll-behavior: smooth;
     }
     .message-list__empty {
       flex: 1;
@@ -183,7 +189,7 @@ export class ChatMessageListComponent {
       this.chatService.messages();
       this.chatService.isStreaming();
       this.chatService.streamingContent();
-      setTimeout(() => {
+      requestAnimationFrame(() => {
         const el = this.scrollContainer()?.nativeElement;
         if (el) {
           el.scrollTop = el.scrollHeight;

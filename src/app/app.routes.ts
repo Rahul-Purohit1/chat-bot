@@ -23,4 +23,11 @@ export const routes: Routes = [
         m => m.KnowledgeBaseComponent
       ),
   },
+  {
+    path: 'chat',
+    loadComponent: () =>
+      import('./pages/full-chat/full-chat.component').then(
+        m => m.FullChatComponent
+      ),
+  },
 ];

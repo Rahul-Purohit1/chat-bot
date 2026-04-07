@@ -1,7 +1,6 @@
 import { Component, inject, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { PageContextService } from '../../core/services/page-context.service';
-import { SidebarChatService } from '../../core/services/sidebar-chat.service';
 
 @Component({
   selector: 'app-trading-dashboard',
@@ -69,7 +68,6 @@ import { SidebarChatService } from '../../core/services/sidebar-chat.service';
 export class TradingDashboardComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly pageContext = inject(PageContextService);
-  private readonly chatService = inject(SidebarChatService);
 
   projectName = 'Alpha-7';
   private projectId = 'alpha-7';
@@ -89,7 +87,6 @@ export class TradingDashboardComponent implements OnInit, OnDestroy {
       status: 'live',
     });
 
-    this.chatService.resetForNewPage();
   }
 
   ngOnDestroy(): void {

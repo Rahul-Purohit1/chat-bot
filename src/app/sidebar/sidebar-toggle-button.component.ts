@@ -5,11 +5,20 @@ import { SidebarStateService } from '../core/services/sidebar-state.service';
   selector: 'app-sidebar-toggle-button',
   standalone: true,
   template: `
-    <button class="sidebar-toggle-fab" (click)="sidebarState.toggle()" aria-label="Toggle sidebar assistant">
+    <button
+      class="sidebar-toggle-fab"
+      (click)="sidebarState.toggle()"
+      [attr.aria-label]="sidebarState.isOpen() ? 'Close sidebar assistant' : 'Open sidebar assistant'"
+      [attr.aria-expanded]="sidebarState.isOpen()"
+    >
       @if (sidebarState.isOpen()) {
-        <span>✕</span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
       } @else {
-        <span>💬</span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
       }
     </button>
   `,
@@ -25,16 +34,24 @@ import { SidebarStateService } from '../core/services/sidebar-state.service';
       border: none;
       background: #4f46e5;
       color: white;
-      font-size: 22px;
       cursor: pointer;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      box-shadow: 0 4px 14px rgba(79, 70, 229, 0.4);
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: background 0.2s;
+      transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
     }
     .sidebar-toggle-fab:hover {
       background: #4338ca;
+      transform: scale(1.05);
+      box-shadow: 0 6px 20px rgba(79, 70, 229, 0.5);
+    }
+    .sidebar-toggle-fab:active {
+      transform: scale(0.95);
+    }
+    .sidebar-toggle-fab:focus-visible {
+      outline: 2px solid #4f46e5;
+      outline-offset: 3px;
     }
   `],
 })

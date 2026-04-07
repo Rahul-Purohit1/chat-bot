@@ -1,7 +1,6 @@
 import { Component, inject, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { PageContextService } from '../../core/services/page-context.service';
-import { SidebarChatService } from '../../core/services/sidebar-chat.service';
 
 @Component({
   selector: 'app-knowledge-base',
@@ -58,7 +57,6 @@ import { SidebarChatService } from '../../core/services/sidebar-chat.service';
 export class KnowledgeBaseComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly pageContext = inject(PageContextService);
-  private readonly chatService = inject(SidebarChatService);
 
   documentTitle = 'Risk Management Framework v2.1';
   status = 'Published';
@@ -76,8 +74,6 @@ export class KnowledgeBaseComponent implements OnInit, OnDestroy {
       document_title: this.documentTitle,
       status: this.status,
     });
-
-    this.chatService.resetForNewPage();
   }
 
   ngOnDestroy(): void {

@@ -1,17 +1,48 @@
-import { Injectable, signal, inject } from '@angular/core';
-import { ChatMessage } from '../models';
+import { Injectable, signal, inject, NgZone } from '@angular/core';
+import { ChatMessage, MessageType } from '../models';
 import { PageContextService } from './page-context.service';
+import { environment } from '../../../environments/environment';
+
+export interface StreamEvent {
+  type: 'text' | 'chart' | 'handoff' | 'done' | 'error';
+  data: string;
+  agent?: string;
+  metadata?: Record<string, any>;
+}
+
+export interface ChatError {
+  message: string;
+  retryable: boolean;
+  timestamp: Date;
+}
 
 @Injectable({ providedIn: 'root' })
 export class SidebarChatService {
   private readonly pageContext = inject(PageContextService);
+  private readonly zone = inject(NgZone);
+
   private readonly _messages = signal<ChatMessage[]>([]);
   private readonly _isStreaming = signal<boolean>(false);
+  private readonly _activeAgent = signal<string | null>(null);
+  private readonly _error = signal<ChatError | null>(null);
+  private readonly _streamingContent = signal<string>('');
+
+  private abortController: AbortController | null = null;
+  private sessionId: string = crypto.randomUUID();
 
   readonly messages = this._messages.asReadonly();
   readonly isStreaming = this._isStreaming.asReadonly();
+  readonly activeAgent = this._activeAgent.asReadonly();
+  readonly error = this._error.asReadonly();
+  readonly streamingContent = this._streamingContent.asReadonly();
+
+  get currentSessionId(): string {
+    return this.sessionId;
+  }
 
   async sendMessage(content: string): Promise<void> {
+    this._error.set(null);
+
     const userMsg: ChatMessage = {
       id: crypto.randomUUID(),
       role: 'user',
@@ -22,58 +53,188 @@ export class SidebarChatService {
 
     this._messages.update(msgs => [...msgs, userMsg]);
     this._isStreaming.set(true);
+    this._streamingContent.set('');
 
-    // replace with real SSE endpoint later
-    const response = await this.mockAgentResponse(content);
+    try {
+      await this.streamResponse(content);
+    } catch (err: any) {
+      if (err.name === 'AbortError') return;
 
-    const assistantMsg: ChatMessage = {
-      id: crypto.randomUUID(),
-      role: 'assistant',
-      content: response,
-      timestamp: new Date(),
-      type: 'text',
-      metadata: { context: this.pageContext.toPromptPayload() },
-    };
+      this._error.set({
+        message: err.message || 'Failed to get response from assistant',
+        retryable: true,
+        timestamp: new Date(),
+      });
+      this._isStreaming.set(false);
+      this._activeAgent.set(null);
+    }
+  }
 
-    this._messages.update(msgs => [...msgs, assistantMsg]);
+  cancelStream(): void {
+    this.abortController?.abort();
+    this.abortController = null;
     this._isStreaming.set(false);
+    this._activeAgent.set(null);
+
+    const partial = this._streamingContent();
+    if (partial) {
+      this._messages.update(msgs => [
+        ...msgs,
+        {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          content: partial + '\n\n_(cancelled)_',
+          timestamp: new Date(),
+          type: 'text' as MessageType,
+        },
+      ]);
+      this._streamingContent.set('');
+    }
+  }
+
+  async retryLastMessage(): Promise<void> {
+    const msgs = this._messages();
+    const lastUserMsg = [...msgs].reverse().find(m => m.role === 'user');
+    if (lastUserMsg) {
+      // Remove the error and retry
+      this._error.set(null);
+      this._isStreaming.set(true);
+      this._streamingContent.set('');
+      try {
+        await this.streamResponse(lastUserMsg.content);
+      } catch (err: any) {
+        if (err.name === 'AbortError') return;
+        this._error.set({
+          message: err.message || 'Retry failed',
+          retryable: true,
+          timestamp: new Date(),
+        });
+        this._isStreaming.set(false);
+      }
+    }
   }
 
   resetForNewPage(): void {
+    this.cancelStream();
     this._messages.set([]);
     this._isStreaming.set(false);
+    this._error.set(null);
+    this._activeAgent.set(null);
+    this._streamingContent.set('');
+    this.sessionId = crypto.randomUUID();
   }
 
   restoreMessages(messages: ChatMessage[]): void {
     this._messages.set(messages);
   }
 
-  private mockAgentResponse(userMessage: string): Promise<string> {
-    const ctx = this.pageContext.context();
-    const pageName = ctx?.page ?? 'unknown page';
+  private async streamResponse(userMessage: string): Promise<void> {
+    this.abortController = new AbortController();
+    const { signal } = this.abortController;
 
-    const responses: Record<string, string[]> = {
-      'trading-dashboard': [
-        `Based on the trading dashboard context, here's what I found:\n\nThe project currently has 3 active strategies running with a net P&L of +2.4%. The most recent trade was executed 15 minutes ago on the momentum strategy.\n\nWould you like me to drill deeper into any specific strategy?`,
-        `Looking at the current risk exposure for this project:\n\n- **VaR (95%)**: $12,500\n- **Max Drawdown**: -3.2%\n- **Sharpe Ratio**: 1.45\n\nAll metrics are within acceptable thresholds.`,
-      ],
-      'market-analysis': [
-        `Here's today's market overview:\n\n- **S&P 500**: +0.8% (bullish momentum)\n- **NASDAQ**: +1.2% (tech leading)\n- **VIX**: 14.2 (low volatility)\n\nSector rotation favoring technology and healthcare.`,
-        `Top movers today:\n\n1. **NVDA** +4.5%\n2. **AAPL** +2.1%\n3. **TSLA** -1.8%\n\nVolume is 15% above the 20-day average.`,
-      ],
-      'knowledge-base': [
-        `Document summary:\n\nThis document covers the key aspects of the trading framework, including risk management protocols and strategy deployment guidelines. Last updated 3 days ago.\n\nKey sections: Risk Parameters, Strategy Templates, Compliance Checklist.`,
-        `Related documents found:\n\n1. "Risk Management v2.1" — 85% relevance\n2. "Strategy Backtesting Guide" — 72% relevance\n3. "Q4 Performance Review" — 68% relevance`,
-      ],
+    const url = `${environment.sidebarApi.baseUrl}${environment.sidebarApi.messageEndpoint}`;
+
+    const body = {
+      message: userMessage,
+      session_id: this.sessionId,
+      page_context: this.pageContext.context(),
     };
 
-    const pageResponses = responses[pageName] ?? [
-      `I received your message: "${userMessage}"\n\nI'm the sidebar assistant. I can help with context-specific questions about this page. The current context is: **${pageName}**.`,
-    ];
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    });
 
-    const response = pageResponses[Math.floor(Math.random() * pageResponses.length)];
+    if (!response.ok) {
+      throw new Error(`Server error: ${response.status} ${response.statusText}`);
+    }
 
-    // Simulate network delay
-    return new Promise(resolve => setTimeout(resolve, 800 + Math.random() * 700, response));
+    if (!response.body) {
+      throw new Error('No response body — SSE streaming not supported');
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let accumulated = '';
+    let messageType: MessageType = 'text';
+    let metadata: Record<string, any> = {};
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value, { stream: true });
+        const lines = chunk.split('\n');
+
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+
+          const raw = line.slice(6).trim();
+          if (!raw || raw === '[DONE]') continue;
+
+          try {
+            const event: StreamEvent = JSON.parse(raw);
+            this.zone.run(() => this.handleStreamEvent(event, accumulated, messageType, metadata));
+
+            if (event.type === 'text') {
+              accumulated += event.data;
+              this._streamingContent.set(accumulated);
+            } else if (event.type === 'chart') {
+              messageType = 'chart';
+              metadata = { ...metadata, chartOptions: event.data };
+            } else if (event.type === 'handoff') {
+              this._activeAgent.set(event.agent ?? 'Sub-agent');
+            } else if (event.type === 'done') {
+              this._activeAgent.set(null);
+            } else if (event.type === 'error') {
+              throw new Error(event.data);
+            }
+          } catch (parseErr: any) {
+            // If it's not JSON, treat raw as plain text token
+            if (parseErr instanceof SyntaxError) {
+              accumulated += raw;
+              this.zone.run(() => this._streamingContent.set(accumulated));
+            } else {
+              throw parseErr;
+            }
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    // Finalize the assistant message
+    this.zone.run(() => {
+      if (accumulated) {
+        this._messages.update(msgs => [
+          ...msgs,
+          {
+            id: crypto.randomUUID(),
+            role: 'assistant' as const,
+            content: accumulated,
+            timestamp: new Date(),
+            type: messageType,
+            metadata: Object.keys(metadata).length ? metadata : undefined,
+          },
+        ]);
+      }
+      this._isStreaming.set(false);
+      this._activeAgent.set(null);
+      this._streamingContent.set('');
+      this.abortController = null;
+    });
+  }
+
+  private handleStreamEvent(
+    event: StreamEvent,
+    _accumulated: string,
+    _messageType: MessageType,
+    _metadata: Record<string, any>
+  ): void {
+    // Hook point for future extensions (logging, analytics, session writes)
   }
 }

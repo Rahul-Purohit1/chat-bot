@@ -1,6 +1,5 @@
 import { Component, inject, OnInit, OnDestroy } from '@angular/core';
 import { PageContextService } from '../../core/services/page-context.service';
-import { SidebarChatService } from '../../core/services/sidebar-chat.service';
 
 @Component({
   selector: 'app-market-analysis',
@@ -68,7 +67,6 @@ import { SidebarChatService } from '../../core/services/sidebar-chat.service';
 })
 export class MarketAnalysisComponent implements OnInit, OnDestroy {
   private readonly pageContext = inject(PageContextService);
-  private readonly chatService = inject(SidebarChatService);
 
   ngOnInit(): void {
     this.pageContext.setContext({
@@ -77,8 +75,6 @@ export class MarketAnalysisComponent implements OnInit, OnDestroy {
       date_range: 'today',
       country: 'US',
     });
-
-    this.chatService.resetForNewPage();
   }
 
   ngOnDestroy(): void {

@@ -1,124 +1,240 @@
-# Phase 1 — Sidebar Assistant: Foundation
+# Sidebar Assistant — Complete Implementation Changelog
 
-## What Was Built
+## Overview
 
-This phase delivers the **core foundation** of the sidebar assistant: a context-aware service layer, a functional sidebar UI, and three demo pages that inject page-level context into the sidebar automatically.
-
-### Demo Flow
-
-1. Run `npm start` and open the app
-2. Navigate between the three pages using the top nav bar
-3. Click the floating chat button (bottom-right) to open the sidebar
-4. Notice: the sidebar header updates with the current page name, and the quick-action chips change per page
-5. Click a chip or type a message — the mock agent responds with page-contextual answers
-6. Press `Escape` or click the overlay to close the sidebar
-7. Sidebar open/closed state persists across page refreshes (localStorage)
+Production-grade, context-aware AI sidebar assistant built on Angular 19 (standalone components, signals, new control flow). The sidebar is persistent across all pages, knows which page the user is on, supports SSE-streamed agent communication, page-specific quick actions, inline ECharts rendering, Firestore session persistence, and escalation to a full chat view.
 
 ---
 
-## Architecture Decisions
+## Architecture
 
-### Signal-based State Management (no NgRx/external store)
+```
+AppComponent
+├── <router-outlet> (Trading Dashboard | Market Analysis | Knowledge Base | Full Chat)
+└── SidebarShellComponent (fixed overlay, position: right)
+    ├── SidebarToggleButtonComponent (floating FAB)
+    ├── SidebarHeaderComponent (page label, clear, close)
+    ├── QuickActionChipsComponent (page-specific prompts)
+    ├── ChatMessageListComponent (scrollable, animated)
+    │   ├── EchartsWidgetComponent (inline charts)
+    │   └── HandoffIndicatorComponent (sub-agent status)
+    ├── ChatInputComponent (textarea + send/cancel)
+    └── OpenInFullChatButtonComponent (escalation)
+```
 
-All services use Angular 19 **signals** for reactive state. This keeps the dependency footprint minimal and leverages Angular's built-in fine-grained change detection. Services are `providedIn: 'root'` singletons — no need for a module hierarchy.
+### Key Design Decisions
 
-### Overlay Layout (not Push)
-
-The sidebar renders as a **fixed overlay** (380px wide, full viewport on mobile). This avoids forcing main content to reflow when the sidebar opens/closes. The overlay approach was chosen because:
-- No existing pages need to handle width changes
-- Simpler responsive behavior
-- Faster to build for the initial phase
-
-### Mock Agent (no backend dependency)
-
-`SidebarChatService` includes a built-in mock agent that returns contextual responses per page type. This allows end-to-end demonstration without a backend. The mock will be replaced by an SSE streaming endpoint in Phase 2.
-
-### Lazy-Loaded Pages
-
-All three stub pages use `loadComponent` in routes for code splitting. Each page chunk is ~1-3KB.
-
-### sessionStorage for Context, localStorage for Sidebar State
-
-- **Page context** uses `sessionStorage` — it's tab-scoped and clears when the tab closes, which matches the lifecycle of page context data
-- **Sidebar collapsed state** uses `localStorage` — it's a user preference that should persist across sessions
+| Decision | Rationale |
+|---|---|
+| **Signal-based state** (no NgRx) | Angular 19 signals provide fine-grained reactivity with zero dependencies |
+| **Overlay layout** (not push) | No main content reflow, simpler responsive, full-width on mobile |
+| **sessionStorage for context** | Tab-scoped, clears on close — matches page context lifecycle |
+| **localStorage for sidebar state** | User preference that persists across sessions |
+| **Conditional Firebase** | Firestore providers only load if `environment.firebase.projectId` is set |
+| **Route-driven chat reset** | Sidebar shell listens to `NavigationEnd` — pages don't manage chat lifecycle |
+| **SSE via `fetch` + `ReadableStream`** | Native streaming, no library dependency, supports abort/cancel |
 
 ---
 
-## Files Created
+## File Inventory
 
 ### Models (`src/app/core/models/`)
 
-| File | Purpose |
+| File | Contents |
 |---|---|
-| `page-context.model.ts` | `PageContext` interface (page name + arbitrary data), `QuickAction` interface |
-| `chat-message.model.ts` | `ChatMessage` with role, content, timestamp, type, metadata |
-| `sidebar-session.model.ts` | `SidebarSession` Firestore schema (for Phase 4) |
+| `page-context.model.ts` | `PageContext` (page name + arbitrary data), `QuickAction` (label, prompt, icon) |
+| `chat-message.model.ts` | `ChatMessage` (id, role, content, timestamp, type, metadata), `MessageRole`, `MessageType` |
+| `sidebar-session.model.ts` | `SidebarSession` (Firestore document shape) |
 | `index.ts` | Barrel export |
 
 ### Services (`src/app/core/services/`)
 
-| File | Purpose |
+| Service | Responsibility |
 |---|---|
-| `page-context.service.ts` | **Core context manager.** Holds current page context as a signal. Supports `setContext()`, `patchContext()`, `clearContext()`, and `toPromptPayload()`. Persists to sessionStorage for refresh resilience. |
-| `sidebar-state.service.ts` | Manages sidebar open/closed state. Persists collapsed preference in localStorage. |
-| `quick-action.service.ts` | Returns page-specific quick-action chips from a static config map. Easily extensible to a backend config endpoint. |
-| `sidebar-chat.service.ts` | Manages the chat message list (signal-based). Sends messages, handles mock streaming responses, supports `resetForNewPage()` and `restoreMessages()`. |
+| **`PageContextService`** | Core context manager. Signal-based. `setContext()`, `patchContext()`, `clearContext()`, `toPromptPayload()`. Persists to sessionStorage. |
+| **`SidebarStateService`** | Open/closed state signal. Persists to localStorage. |
+| **`QuickActionService`** | Static config map of page → quick-action chips. Extensible to a backend endpoint. |
+| **`SidebarChatService`** | SSE streaming chat. `sendMessage()` → POST to backend → stream tokens. Supports `cancelStream()`, `retryLastMessage()`, `resetForNewPage()`. Tracks streaming content, active agent, and errors via signals. |
+| **`ChatEscalationService`** | Packages session ID + page context, navigates to `/chat?escalatedFrom={sessionId}`. |
+| **`SidebarSessionService`** | Firestore CRUD for `sidebar_sessions` collection. Creates sessions, writes messages, marks escalated, restores session history. Gracefully no-ops if Firebase is not configured. |
+| `index.ts` | Barrel export |
 
 ### Sidebar Components (`src/app/sidebar/`)
 
+| Component | Purpose |
+|---|---|
+| **`SidebarShellComponent`** | Root container. Animated slide-in/out. Route-change listener resets chat. Keyboard shortcuts: `Escape` close, `Ctrl+.` toggle, `Ctrl+Shift+.` focus input. ARIA roles. |
+| **`SidebarToggleButtonComponent`** | FAB with SVG icons. `aria-expanded`, `focus-visible` ring. |
+| **`SidebarHeaderComponent`** | Page label from context signal. Clear conversation + close buttons with SVG icons. |
+| **`QuickActionChipsComponent`** | Rendered only when no messages exist (clean empty state). Derives chips from page context via `computed()`. |
+| **`ChatMessageListComponent`** | Scrollable message log with `@messageSlide` animation. Renders streaming content in real-time. Shows typing dots, handoff indicator, error state with retry button, and empty state. Integrates `EchartsWidgetComponent` for chart messages. |
+| **`ChatInputComponent`** | Auto-resizing textarea. Cancel/stop button during streaming. Keyboard hint bar. Disables input during streaming. |
+| **`OpenInFullChatButtonComponent`** | Appears after first message. Triggers `ChatEscalationService`. |
+| **`HandoffIndicatorComponent`** | Shows active sub-agent name (e.g., "Consulting Trading Agent..."). |
+| **`EchartsWidgetComponent`** | Thin wrapper around `ngx-echarts`. Tree-shakes ECharts to Bar/Line/Pie + Grid/Tooltip/Legend. 200px height, responsive width. |
+| `sidebar.animations.ts` | `sidebarSlide` (enter/leave), `overlayFade`, `messageSlide` animation triggers. |
+
+### Pages (`src/app/pages/`)
+
+| Page | Route | Context Shape |
+|---|---|---|
+| **Trading Dashboard** | `/trading/:projectId` | `{ page, project_id, project_name, active_strategies, status }` |
+| **Market Analysis** | `/market-analysis` | `{ page, active_markets, date_range, country }` |
+| **Knowledge Base** | `/kb/:documentId` | `{ page, document_id, document_title, status }` |
+| **Full Chat** | `/chat?escalatedFrom=` | Receives escalated session ID from sidebar |
+
+Pages are decoupled from sidebar — they only call `pageContext.setContext()` / `clearContext()`. Chat lifecycle is managed by the sidebar shell's route listener.
+
+### Configuration
+
 | File | Purpose |
 |---|---|
-| `sidebar-shell.component.ts` | Root container — orchestrates overlay, toggle, header, chips, messages, and input. Handles Escape key. |
-| `sidebar-toggle-button.component.ts` | Floating action button (bottom-right) to open/close the sidebar |
-| `sidebar-header.component.ts` | Shows "Assistant" title + current page name from context. Close button. |
-| `quick-action-chips.component.ts` | Renders page-specific prompt shortcuts. Emits selected prompt on click. |
-| `chat-message-list.component.ts` | Scrollable message list with auto-scroll. Shows typing indicator during streaming. Empty state when no messages. |
-| `chat-input.component.ts` | Textarea + send button. Enter to send, Shift+Enter for newline. |
-| `handoff-indicator.component.ts` | Inline "consulting agent..." indicator (wired up, ready for Phase 2) |
+| `src/environments/environment.ts` | Dev config: API base URL, Firebase credentials (empty = disabled) |
+| `src/environments/environment.prod.ts` | Prod config: relative API path, Firebase credentials |
+| `app.config.ts` | Providers: router, HTTP, animations (async), Firebase (conditional) |
+| `angular.json` | File replacement for prod environment, updated budgets for Firebase SDK |
 
-### Stub Pages (`src/app/pages/`)
+---
 
-| Page | Route | Context Injected |
-|---|---|---|
-| `trading-dashboard/` | `/trading/:projectId` | `project_id`, `project_name`, `active_strategies`, `status` |
-| `market-analysis/` | `/market-analysis` | `active_markets`, `date_range`, `country` |
-| `knowledge-base/` | `/kb/:documentId` | `document_id`, `document_title`, `status` |
+## Data Flow
 
-Each page calls `pageContext.setContext()` in `ngOnInit` and `clearContext()` in `ngOnDestroy`. Chat messages reset on page navigation.
+### Page Context Flow
+```
+Route change → Page mounts → setContext(payload) → signal updates
+                                                       ↓
+                                    Sidebar header label updates
+                                    Quick action chips recalculate
+                                    Chat service reads context for API payload
+                                    sessionStorage backup written
+```
 
-## Files Modified
+### Chat Message Flow
+```
+User types message → ChatInputComponent emits → SidebarShell calls sendMessage()
+    ↓
+SidebarChatService:
+    1. Creates user ChatMessage, appends to signal
+    2. POST to /api/sidebar/message with { message, session_id, page_context }
+    3. Reads SSE stream via fetch + ReadableStream
+    4. Parses "data: " lines → StreamEvent { type, data, agent, metadata }
+    5. Updates streamingContent signal in real-time (partial tokens)
+    6. On handoff event → sets activeAgent signal → HandoffIndicator shows
+    7. On done → finalizes assistant ChatMessage, appends to signal
+    8. On error → sets error signal → retry button appears
+```
 
-| File | Change |
+### Escalation Flow
+```
+User clicks "Open in full chat" → ChatEscalationService:
+    1. Reads current session ID
+    2. Closes sidebar
+    3. Navigates to /chat?escalatedFrom={sessionId}&sourcePage={page}
+    4. Full chat component reads query param, restores session from Firestore
+```
+
+---
+
+## Keyboard Shortcuts
+
+| Shortcut | Action |
 |---|---|
-| `app.routes.ts` | Added 3 lazy-loaded routes + default redirect to `/trading/alpha-7` |
-| `app.config.ts` | Added `provideHttpClient()` for future API calls |
-| `app.component.ts` | Imported `RouterLink`, `RouterLinkActive`, and `SidebarShellComponent` |
-| `app.component.html` | Replaced default Angular scaffold with nav bar + router-outlet + sidebar shell |
-| `app.component.scss` | App layout styles (nav bar, flex layout) |
-| `styles.scss` | Global reset, typography, box-sizing |
+| `Ctrl + .` | Toggle sidebar open/close |
+| `Ctrl + Shift + .` | Open sidebar and focus input |
+| `Escape` | Close sidebar |
+| `Enter` | Send message |
+| `Shift + Enter` | New line in input |
 
 ---
 
-## How the Context Manager Works
+## Accessibility
 
-```
-Page Component (ngOnInit)
-    │
-    ▼
-PageContextService.setContext({ page: 'trading-dashboard', project_id: 'alpha-7', ... })
-    │
-    ├── Updates signal → sidebar header & chips react immediately
-    ├── Writes to sessionStorage → survives page refresh
-    └── toPromptPayload() → JSON string ready for backend agent API
-```
-
-The `patchContext()` method allows sub-page updates (e.g., user selects a different strategy) without replacing the entire context object.
+- Sidebar panel: `role="complementary"`, `aria-label="AI Assistant sidebar"` 
+- Message list: `role="log"`, `aria-live="polite"`
+- Toggle button: `aria-expanded` state, `aria-label` changes with state
+- All buttons: `focus-visible` outline rings
+- Quick action chips: `role="group"` with `aria-label`
+- All interactive elements have `aria-label` attributes
 
 ---
 
-## What's Next (Phase 2)
+## Responsive Behavior
 
-- **Real SSE streaming**: Replace mock agent with `fetch` + `ReadableStream` against the backend endpoint
-- **Chat escalation**: "Open in full chat" button that hands off the session
-- **Firestore persistence**: Session and message storage
-- **ECharts widget**: Render charts inline in assistant responses
+| Breakpoint | Behavior |
+|---|---|
+| > 768px | Sidebar: 380px fixed overlay from right |
+| <= 768px | Sidebar: 100vw full-width overlay |
+| Overlay | Semi-transparent backdrop, click-to-close |
+
+---
+
+## Dependencies Added
+
+| Package | Version | Purpose |
+|---|---|---|
+| `@angular/fire` | 19.x | Firebase/Firestore integration |
+| `firebase` | latest | Firebase SDK |
+| `@angular/animations` | 19.x | Sidebar slide/fade animations |
+| `@angular/cdk` | 19.x | Utility library (focus trapping, a11y) |
+| `echarts` | latest | Charting library (tree-shaken) |
+| `ngx-echarts` | 19.x | Angular ECharts directive |
+
+---
+
+## Configuration Required Before Deployment
+
+### 1. Backend API Endpoint
+Set the API URL in `src/environments/environment.prod.ts`:
+```ts
+sidebarApi: {
+  baseUrl: 'https://your-api.example.com/api',
+  messageEndpoint: '/sidebar/message',
+  timeout: 30000,
+}
+```
+
+The endpoint must accept:
+```json
+POST /api/sidebar/message
+Content-Type: application/json
+
+{
+  "message": "user input",
+  "session_id": "uuid",
+  "page_context": { "page": "trading-dashboard", ... }
+}
+```
+
+And respond with SSE stream:
+```
+data: {"type": "text", "data": "token"}
+data: {"type": "handoff", "agent": "Trading Agent"}
+data: {"type": "chart", "data": "{echarts options JSON}"}
+data: {"type": "done", "data": ""}
+data: [DONE]
+```
+
+### 2. Firebase (Optional)
+If Firestore persistence is needed, fill in `environment.firebase`:
+```ts
+firebase: {
+  apiKey: 'AIza...',
+  authDomain: 'project.firebaseapp.com',
+  projectId: 'your-project-id',
+  storageBucket: 'project.appspot.com',
+  messagingSenderId: '...',
+  appId: '...',
+}
+```
+
+If `projectId` is empty, Firebase providers are not loaded and `SidebarSessionService` gracefully no-ops.
+
+---
+
+## Build
+
+```bash
+npm run build          # Production build → dist/dummy-test/
+npm start              # Dev server → http://localhost:4200
+```
+
+Production bundle: ~1.12MB raw / ~315KB transfer (includes Firebase SDK). Transfer size is within standard thresholds for a production SPA with Firebase.

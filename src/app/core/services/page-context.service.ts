@@ -51,7 +51,7 @@ export class PageContextService {
     try {
       sessionStorage.setItem(this.STORAGE_KEY, JSON.stringify(ctx));
     } catch {
-      // Storage full or unavailable — silently degrade
+      // Storage full or unavailable — silently degrade 
     }
   }
 }

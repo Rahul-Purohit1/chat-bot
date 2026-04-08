@@ -180,6 +180,36 @@ User clicks "Open in full chat" → ChatEscalationService:
 
 ---
 
+## Mock Streaming Mode
+
+The `SidebarChatService` includes a built-in mock streaming engine for showcasing all features without a backend. Controlled by a single flag at the top of `src/app/core/services/sidebar-chat.service.ts`:
+
+```ts
+// Toggle mock mode — comment/uncomment ONE line:
+const USE_MOCK = true;   // ← Mock mode (showcase)
+// const USE_MOCK = false; // ← Real API mode (production)
+```
+
+### Mock Scenarios (cycles automatically per message)
+
+| # | Scenario | What It Demonstrates |
+|---|---|---|
+| 1 | **Text streaming** | Token-by-token text delivery with realistic timing, page-contextual responses |
+| 2 | **Agent handoff** | Handoff indicator appears ("Consulting Trading Analysis Agent...") for 2 seconds, then streams the specialist response |
+| 3 | **Chart response** | Streams intro text, then renders an ECharts graph inline (different chart per page — line, bar, horizontal bar) |
+| 4 | **Error + retry** | Simulates a timeout error with retryable state — shows the error banner and retry button |
+
+Each page (Trading, Market Analysis, Knowledge Base) has unique responses tailored to its context. The cycle resets when navigating to a different page.
+
+### To switch to production API:
+1. Comment out `const USE_MOCK = true;`
+2. Uncomment `const USE_MOCK = false;`
+3. Configure the API endpoint in `src/environments/environment.ts`
+
+No other code changes required — the mock uses the same signals, abort controller, and finalization logic as the real SSE streaming path.
+
+---
+
 ## Configuration Required Before Deployment
 
 ### 1. Backend API Endpoint

@@ -1,5 +1,6 @@
 import { Component, inject, OnInit, OnDestroy } from '@angular/core';
 import { PageContextService } from '../../core/services/page-context.service';
+import { PageId } from '../../core/context';
 
 @Component({
   selector: 'app-market-analysis',
@@ -70,7 +71,7 @@ export class MarketAnalysisComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.pageContext.setContext({
-      page: 'market-analysis',
+      page: PageId.MarketAnalysis,
       active_markets: ['US_EQUITIES', 'EU_EQUITIES', 'APAC_EQUITIES', 'FOREX', 'COMMODITIES', 'CRYPTO'],
       date_range: 'today',
       country: 'US',

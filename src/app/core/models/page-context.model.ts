@@ -1,10 +1,2 @@
-export interface PageContext {
-  page: string;
-  [key: string]: any;
-}
-
-export interface QuickAction {
-  label: string;
-  prompt: string;
-  icon?: string;
-}
+// Re-export from the new context registry — single source of truth
+export type { PageContext, QuickAction } from '../context';

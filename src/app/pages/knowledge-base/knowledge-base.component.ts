@@ -1,6 +1,7 @@
 import { Component, inject, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { PageContextService } from '../../core/services/page-context.service';
+import { PageId } from '../../core/context';
 
 @Component({
   selector: 'app-knowledge-base',
@@ -69,7 +70,7 @@ export class KnowledgeBaseComponent implements OnInit, OnDestroy {
     }
 
     this.pageContext.setContext({
-      page: 'knowledge-base',
+      page: PageId.KnowledgeBase,
       document_id: this.documentId,
       document_title: this.documentTitle,
       status: this.status,

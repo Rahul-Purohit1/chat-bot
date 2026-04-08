@@ -1,5 +1,5 @@
 import { Injectable, signal, computed } from '@angular/core';
-import { PageContext } from '../models';
+import { PageContext, PAGE_REGISTRY } from '../context';
 
 @Injectable({ providedIn: 'root' })
 export class PageContextService {
@@ -9,7 +9,11 @@ export class PageContextService {
 
   readonly context = this._context.asReadonly();
   readonly isConfirmed = this._confirmed.asReadonly();
-  readonly pageName = computed(() => this._context()?.page ?? 'Unknown');
+  readonly pageName = computed(() => {
+    const ctx = this._context();
+    if (!ctx) return 'Unknown';
+    return PAGE_REGISTRY[ctx.page]?.displayName ?? ctx.page;
+  });
 
   setContext(ctx: PageContext): void {
     this._context.set(ctx);
@@ -20,7 +24,7 @@ export class PageContextService {
   patchContext(partial: Partial<PageContext>): void {
     const current = this._context();
     if (current) {
-      const updated = { ...current, ...partial };
+      const updated = { ...current, ...partial } as PageContext;
       this._context.set(updated);
       this.saveToStorage(updated);
     }
@@ -32,10 +36,20 @@ export class PageContextService {
     sessionStorage.removeItem(this.STORAGE_KEY);
   }
 
+  /** Returns only sendToPrompt fields as JSON — safe for AI payload */
   toPromptPayload(): string {
     const ctx = this._context();
     if (!ctx) return '';
-    return JSON.stringify(ctx);
+    const entry = PAGE_REGISTRY[ctx.page];
+    if (!entry) return JSON.stringify({ page: ctx.page });
+
+    const filtered: Record<string, unknown> = { page: ctx.page };
+    for (const [key, desc] of Object.entries(entry.contextSchema)) {
+      if (desc.sendToPrompt && ctx[key] !== undefined) {
+        filtered[key] = ctx[key];
+      }
+    }
+    return JSON.stringify(filtered);
   }
 
   private loadFromStorage(): PageContext | null {
@@ -47,11 +61,21 @@ export class PageContextService {
     }
   }
 
+  /** Persists only fields marked persist: true in the registry */
   private saveToStorage(ctx: PageContext): void {
+    const entry = PAGE_REGISTRY[ctx.page];
+    if (!entry) return;
+
+    const filtered: Record<string, unknown> = { page: ctx.page };
+    for (const [key, desc] of Object.entries(entry.contextSchema)) {
+      if (desc.persist && ctx[key] !== undefined) {
+        filtered[key] = ctx[key];
+      }
+    }
     try {
-      sessionStorage.setItem(this.STORAGE_KEY, JSON.stringify(ctx));
+      sessionStorage.setItem(this.STORAGE_KEY, JSON.stringify(filtered));
     } catch {
-      // Storage full or unavailable — silently degrade 
+      // Storage full or unavailable
     }
   }
 }

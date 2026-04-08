@@ -1,6 +1,7 @@
 import { Component, inject, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { PageContextService } from '../../core/services/page-context.service';
+import { PageId } from '../../core/context';
 
 @Component({
   selector: 'app-trading-dashboard',
@@ -80,7 +81,7 @@ export class TradingDashboardComponent implements OnInit, OnDestroy {
     }
 
     this.pageContext.setContext({
-      page: 'trading-dashboard',
+      page: PageId.TradingDashboard,
       project_id: this.projectId,
       project_name: this.projectName,
       active_strategies: ['momentum', 'mean_reversion', 'pairs_trading'],

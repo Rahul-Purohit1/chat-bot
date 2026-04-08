@@ -144,7 +144,7 @@ export class SidebarChatService {
     const body = {
       message: userMessage,
       session_id: this.sessionId,
-      page_context: this.pageContext.context(),
+      page_context: JSON.parse(this.pageContext.toPromptPayload() || '{}'),
     };
 
     const response = await fetch(url, {

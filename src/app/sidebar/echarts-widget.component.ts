@@ -19,12 +19,14 @@ echarts.use([BarChart, LineChart, PieChart, GridComponent, TooltipComponent, Leg
   `,
   styles: [`
     .echarts-widget {
-      margin: 8px 0;
-      border: 1px solid #e5e7eb;
-      border-radius: 8px;
+      margin: 10px 0 4px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
       overflow: hidden;
-      background: white;
+      background: var(--color-surface);
+      box-shadow: var(--shadow-xs);
     }
+
     .echarts-container {
       width: 100%;
       height: 200px;

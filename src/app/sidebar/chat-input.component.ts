@@ -12,10 +12,10 @@ import { SidebarChatService } from '../core/services/sidebar-chat.service';
           (click)="chatService.cancelStream()"
           aria-label="Cancel response"
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <rect x="6" y="6" width="12" height="12" rx="2"/>
           </svg>
-          Stop
+          Stop generating
         </button>
       }
       <div class="chat-input__row">
@@ -36,22 +36,24 @@ import { SidebarChatService } from '../core/services/sidebar-chat.service';
           [disabled]="!inputText().trim() || chatService.isStreaming()"
           aria-label="Send message"
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
           </svg>
         </button>
       </div>
       <div class="chat-input__hint">
-        <kbd>Enter</kbd> to send · <kbd>Shift+Enter</kbd> new line · <kbd>Ctrl+.</kbd> toggle sidebar
+        <kbd>Enter</kbd> send · <kbd>Shift+Enter</kbd> new line · <kbd>Ctrl+.</kbd> toggle
       </div>
     </div>
   `,
   styles: [`
     .chat-input {
-      padding: 12px 16px;
-      border-top: 1px solid #e5e7eb;
+      padding: 16px 20px;
+      border-top: 1px solid var(--color-border-light);
       flex-shrink: 0;
+      background: var(--color-surface);
     }
+
     .chat-input__cancel {
       display: flex;
       align-items: center;
@@ -59,87 +61,123 @@ import { SidebarChatService } from '../core/services/sidebar-chat.service';
       gap: 6px;
       width: 100%;
       padding: 8px;
-      margin-bottom: 8px;
-      border: 1px solid #d1d5db;
-      border-radius: 8px;
-      background: white;
-      color: #6b7280;
+      margin-bottom: 10px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      background: var(--color-surface);
+      color: var(--color-text-secondary);
       font-size: 13px;
+      font-weight: 500;
       cursor: pointer;
-      transition: all 0.15s;
+      transition: all var(--duration-fast) ease;
     }
+
     .chat-input__cancel:hover {
-      background: #f3f4f6;
-      color: #dc2626;
+      background: var(--color-error-bg);
+      color: var(--color-error);
       border-color: #fca5a5;
     }
+
+    .chat-input__cancel:active {
+      transform: scale(0.98);
+    }
+
     .chat-input__row {
       display: flex;
       align-items: flex-end;
       gap: 8px;
+      background: var(--color-surface-sunken);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      padding: 4px 4px 4px 14px;
+      transition:
+        border-color var(--duration-fast) ease,
+        box-shadow var(--duration-fast) ease;
     }
+
+    .chat-input__row:focus-within {
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 3px var(--color-primary-ghost);
+    }
+
     .chat-input__textarea {
       flex: 1;
       resize: none;
-      border: 1px solid #d1d5db;
-      border-radius: 8px;
-      padding: 10px 12px;
+      border: none;
+      background: transparent;
+      padding: 8px 0;
       font-size: 14px;
       font-family: inherit;
-      line-height: 1.4;
+      line-height: 1.5;
       max-height: 120px;
       outline: none;
-      transition: border-color 0.15s;
+      color: var(--color-text-primary);
     }
-    .chat-input__textarea:focus {
-      border-color: #4f46e5;
-      box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.1);
+
+    .chat-input__textarea::placeholder {
+      color: var(--color-text-tertiary);
     }
+
     .chat-input__textarea:disabled {
-      background: #f9fafb;
+      opacity: 0.5;
       cursor: not-allowed;
     }
+
     .chat-input__send {
-      width: 40px;
-      height: 40px;
-      border-radius: 8px;
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-md);
       border: none;
-      background: #4f46e5;
+      background: linear-gradient(135deg, #6366f1 0%, #7c3aed 100%);
       color: white;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      transition: background 0.15s, transform 0.1s;
+      transition:
+        opacity var(--duration-fast) ease,
+        transform var(--duration-fast) ease,
+        box-shadow var(--duration-fast) ease;
     }
+
     .chat-input__send:disabled {
-      opacity: 0.4;
+      opacity: 0.3;
       cursor: not-allowed;
+      background: var(--color-text-muted);
     }
+
     .chat-input__send:not(:disabled):hover {
-      background: #4338ca;
+      box-shadow: 0 2px 8px rgba(99, 102, 241, 0.35);
+      transform: scale(1.05);
     }
+
     .chat-input__send:not(:disabled):active {
-      transform: scale(0.95);
+      transform: scale(0.93);
     }
+
     .chat-input__send:focus-visible {
-      outline: 2px solid #4f46e5;
+      outline: 2px solid var(--color-primary);
       outline-offset: 2px;
     }
+
     .chat-input__hint {
-      margin-top: 6px;
+      margin-top: 8px;
       font-size: 11px;
-      color: #9ca3af;
+      color: var(--color-text-muted);
       text-align: center;
+      font-weight: 500;
     }
+
     kbd {
-      padding: 1px 4px;
-      border: 1px solid #e5e7eb;
-      border-radius: 3px;
-      background: #f9fafb;
+      padding: 1px 5px;
+      border: 1px solid var(--color-border);
+      border-radius: 4px;
+      background: var(--color-surface);
       font-size: 10px;
-      font-family: inherit;
+      font-family: var(--font-mono);
+      font-weight: 500;
+      color: var(--color-text-tertiary);
     }
   `],
 })

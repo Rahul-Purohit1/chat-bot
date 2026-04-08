@@ -9,44 +9,89 @@ import { SidebarChatService } from '../core/services/sidebar-chat.service';
   template: `
     @if (actions().length && !hasMessages()) {
       <div class="quick-actions" role="group" aria-label="Quick actions">
-        @for (action of actions(); track action.label) {
-          <button
-            class="chip"
-            (click)="chipSelected.emit(action.prompt)"
-            [attr.aria-label]="action.prompt"
-          >
-            {{ action.label }}
-          </button>
-        }
+        <span class="quick-actions__label">Suggestions</span>
+        <div class="quick-actions__list">
+          @for (action of actions(); track action.label) {
+            <button
+              class="chip"
+              (click)="chipSelected.emit(action.prompt)"
+              [attr.aria-label]="action.prompt"
+            >
+              <svg class="chip__icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+              </svg>
+              {{ action.label }}
+            </button>
+          }
+        </div>
       </div>
     }
   `,
   styles: [`
     .quick-actions {
       display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding: 12px 16px;
-      border-bottom: 1px solid #e5e7eb;
+      flex-direction: column;
+      gap: 10px;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--color-border-light);
       flex-shrink: 0;
     }
+
+    .quick-actions__label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--color-text-tertiary);
+    }
+
+    .quick-actions__list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
     .chip {
-      padding: 6px 14px;
-      border-radius: 16px;
-      border: 1px solid #d1d5db;
-      background: white;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: var(--radius-full);
+      border: 1px solid var(--color-border);
+      background: var(--color-surface);
       font-size: 13px;
+      font-weight: 500;
+      color: var(--color-text-secondary);
       cursor: pointer;
       white-space: nowrap;
-      transition: all 0.15s;
+      transition:
+        all var(--duration-fast) ease;
     }
+
+    .chip__icon {
+      opacity: 0.5;
+      transition: opacity var(--duration-fast) ease;
+    }
+
     .chip:hover {
-      background: #eef2ff;
-      border-color: #4f46e5;
-      color: #4f46e5;
+      background: var(--color-primary-light);
+      border-color: rgba(99, 102, 241, 0.3);
+      color: var(--color-primary);
+      transform: translateY(-1px);
+      box-shadow: 0 2px 8px rgba(99, 102, 241, 0.1);
     }
+
+    .chip:hover .chip__icon {
+      opacity: 1;
+    }
+
+    .chip:active {
+      transform: translateY(0);
+      box-shadow: none;
+    }
+
     .chip:focus-visible {
-      outline: 2px solid #4f46e5;
+      outline: 2px solid var(--color-primary);
       outline-offset: 1px;
     }
   `],

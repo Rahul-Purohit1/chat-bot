@@ -9,9 +9,8 @@ import { PageRegistryEntry } from './context.types';
 //   2. Add a block below (copy an existing one)
 //   3. Call setContext({ page: PageId.YourPage, ... }) in the component
 //
-// sendToPrompt: true  → sent to AI assistant
-// persist: true       → saved to sessionStorage (survives refresh)
-// Both false          → in-memory only (use for large objects)
+// sendToPrompt: true  → field is sent to the AI assistant
+// sendToPrompt: false → field stays in-memory only (use for large objects)
 // ═══════════════════════════════════════════════════════════════════
 
 export const PAGE_REGISTRY: Record<PageId, PageRegistryEntry> = {
@@ -19,12 +18,12 @@ export const PAGE_REGISTRY: Record<PageId, PageRegistryEntry> = {
   [PageId.TradingDashboard]: {
     displayName: 'Trading Dashboard',
     contextSchema: {
-      project_id:        { type: 'string',   sendToPrompt: true,  persist: true  },
-      project_name:      { type: 'string',   sendToPrompt: true,  persist: true  },
-      active_strategies: { type: 'string[]', sendToPrompt: true,  persist: true  },
-      status:            { type: 'string',   sendToPrompt: true,  persist: true  },
-      chart_config:      { type: 'object',   sendToPrompt: false, persist: false },
-      trade_history:     { type: 'object[]', sendToPrompt: false, persist: false },
+      project_id:        { type: 'string',   sendToPrompt: true  },
+      project_name:      { type: 'string',   sendToPrompt: true  },
+      active_strategies: { type: 'string[]', sendToPrompt: true  },
+      status:            { type: 'string',   sendToPrompt: true  },
+      chart_config:      { type: 'object',   sendToPrompt: false },
+      trade_history:     { type: 'object[]', sendToPrompt: false },
     },
     quickActions: [
       { label: 'Summarize P&L',    prompt: 'Summarize the current P&L for this project' },
@@ -37,10 +36,10 @@ export const PAGE_REGISTRY: Record<PageId, PageRegistryEntry> = {
   [PageId.MarketAnalysis]: {
     displayName: 'Market Analysis',
     contextSchema: {
-      active_markets: { type: 'string[]', sendToPrompt: true,  persist: true  },
-      date_range:     { type: 'string',   sendToPrompt: true,  persist: true  },
-      country:        { type: 'string',   sendToPrompt: true,  persist: true  },
-      price_series:   { type: 'object[]', sendToPrompt: false, persist: false },
+      active_markets: { type: 'string[]', sendToPrompt: true  },
+      date_range:     { type: 'string',   sendToPrompt: true  },
+      country:        { type: 'string',   sendToPrompt: true  },
+      price_series:   { type: 'object[]', sendToPrompt: false },
     },
     quickActions: [
       { label: 'Market overview',  prompt: 'Give me an overview of the active markets' },
@@ -53,10 +52,10 @@ export const PAGE_REGISTRY: Record<PageId, PageRegistryEntry> = {
   [PageId.KnowledgeBase]: {
     displayName: 'Knowledge Base',
     contextSchema: {
-      document_id:    { type: 'string', sendToPrompt: true,  persist: true  },
-      document_title: { type: 'string', sendToPrompt: true,  persist: true  },
-      status:         { type: 'string', sendToPrompt: true,  persist: true  },
-      full_text:      { type: 'string', sendToPrompt: false, persist: false },
+      document_id:    { type: 'string', sendToPrompt: true  },
+      document_title: { type: 'string', sendToPrompt: true  },
+      status:         { type: 'string', sendToPrompt: true  },
+      full_text:      { type: 'string', sendToPrompt: false },
     },
     quickActions: [
       { label: 'Summarize doc',  prompt: 'Summarize this document' },

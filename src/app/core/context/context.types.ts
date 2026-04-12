@@ -3,7 +3,6 @@ import { PageId } from './page-id.enum';
 export interface ContextFieldDescriptor {
   type: 'string' | 'number' | 'boolean' | 'string[]' | 'number[]' | 'object' | 'object[]';
   sendToPrompt: boolean;
-  persist: boolean;
   description?: string;
 }
 
